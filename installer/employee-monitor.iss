@@ -19,6 +19,7 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 [Files]
 Source: "..\target\release\employee-monitor.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\config.example.toml"; DestDir: "{localappdata}\EmployeeMonitor"; DestName: "config.toml"; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "..\.env.example"; DestDir: "{localappdata}\EmployeeMonitor"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{group}\Start monitored session"; Filename: "{app}\{#MyAppExeName}"; Parameters: "start"; WorkingDir: "{app}"

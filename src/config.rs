@@ -46,6 +46,15 @@ impl Config {
         let mut c: Config = toml::from_str(&fs::read_to_string(path)?)
             .context("Invalid TOML configuration")?;
         let dir = path.parent().unwrap_or(Path::new("."));
+        c.apply_dotenv(&dir.join(".env"))?;
+        // Explicit process environment has highest priority, then .env, then TOML.
+        for key in ["WEBHOOK_URL", "SYNC_INTERVAL_SECONDS"] {
+            match std::env::var(key) {
+                Ok(value) => c.apply_env_value(key, &value)?,
+                Err(std::env::VarError::NotPresent) => {}
+                Err(std::env::VarError::NotUnicode(_)) => bail!("Invalid Unicode in {key}"),
+            }
+        }
         if c.database_path.is_relative() { c.database_path = dir.join(&c.database_path); }
         if c.log_path.is_relative() { c.log_path = dir.join(&c.log_path); }
         if !(1..=3600).contains(&c.collection_interval_seconds) ||
@@ -61,6 +70,30 @@ impl Config {
         }
         c.validate_endpoint()?;
         Ok(c)
+    }
+    fn apply_env_value(&mut self, key: &str, value: &str) -> Result<()> {
+        match key {
+            "WEBHOOK_URL" => self.webhook_url = value.trim().to_owned(),
+            "SYNC_INTERVAL_SECONDS" => {
+                self.sync_interval_seconds = value.trim().parse()
+                    .context("SYNC_INTERVAL_SECONDS must be a whole number")?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+    fn apply_dotenv(&mut self, path: &Path) -> Result<()> {
+        if !path.exists() { return Ok(()); }
+        // Read the selected file without mutating process-global variables.
+        // Do not include raw dotenv lines in errors: a webhook URL is a secret.
+        let values = dotenvy::from_path_iter(path)
+            .map_err(|_| anyhow::anyhow!("Could not open .env configuration"))?;
+        for item in values {
+            let (key, value) = item
+                .map_err(|_| anyhow::anyhow!("Invalid .env configuration"))?;
+            self.apply_env_value(&key, &value)?;
+        }
+        Ok(())
     }
     pub fn validate_endpoint(&self) -> Result<Option<reqwest::Url>> {
         if self.webhook_url.trim().is_empty() { return Ok(None); }
@@ -87,10 +120,35 @@ pub fn default_path() -> PathBuf {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             let portable = dir.join("config.toml");
-            if portable.is_file() { return portable; }
+            if portable.is_file() || dir.join(".env").is_file() { return portable; }
         }
     }
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
         .join("EmployeeMonitor").join("config.toml")
+}
+
+#[cfg(test)]
+mod env_tests {
+    use super::*;
+
+    #[test]
+    fn dotenv_overrides_toml_values_without_enabling_real_sync() {
+        let dir = std::env::temp_dir().join(format!("monitor-env-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let env_path = dir.join(".env");
+        fs::write(&env_path, "WEBHOOK_URL=https://webhook.site/example\nSYNC_INTERVAL_SECONDS=5\nUNRELATED=value\n").unwrap();
+        let mut config = Config::default();
+        config.webhook_url = "https://example.invalid/old".into();
+        config.apply_dotenv(&env_path).unwrap();
+        assert_eq!(config.webhook_url, "https://webhook.site/example");
+        assert_eq!(config.sync_interval_seconds, 5);
+        assert!(!config.can_send_real());
+        config.sync_real_activity = true;
+        assert!(!config.can_send_real());
+        config.apply_env_value("WEBHOOK_URL", "").unwrap();
+        assert!(config.validate_endpoint().unwrap().is_none());
+        assert!(config.apply_env_value("SYNC_INTERVAL_SECONDS", "oops").is_err());
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }

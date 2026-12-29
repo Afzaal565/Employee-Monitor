@@ -1,5 +1,6 @@
 # Relative paths resolve against this configuration file.
-# Blank = offline/local only. Use a unique HTTPS webhook URL for the demo.
+# Prefer a private .env file next to this config for your webhook URL.
+# Blank = offline/local only unless overridden by .env or process environment.
 webhook_url = ""
 sync_interval_seconds = 60
 collection_interval_seconds = 15

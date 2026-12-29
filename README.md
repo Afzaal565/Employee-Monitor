@@ -52,8 +52,15 @@ cp -n config.example.toml config.toml
 ## Public webhook demonstration (synthetic only)
 
 1. Open https://webhook.site/ yourself and copy your unique test URL.
-2. Edit config.toml, setting webhook_url to that HTTPS URL and sync_interval_seconds
-   to 60 (or 5 for quick testing). Keep sync_real_activity = false.
+2. Copy .env.example to .env in the same directory as config.toml.
+   Edit .env to set WEBHOOK_URL to the unique HTTPS URL and optionally
+   SYNC_INTERVAL_SECONDS=5 for quick testing. Keep sync_real_activity = false
+   in config.toml. The URL is private: never commit .env.
+   The CLI reads process environment variables first, then .env, then TOML.
+   Changing .env requires restarting a running session, not recompiling.
+   For the portable EXE, placing .env next to the executable selects that folder
+   as the config directory even before config.toml exists. For an installed EXE,
+   place .env in %LOCALAPPDATA%\EmployeeMonitor beside config.toml.
 3. Queue an artificial record and send it:
 
 ```powershell
@@ -186,6 +193,7 @@ cargo build --release
 New-Item -ItemType Directory -Force dist, portable | Out-Null
 Copy-Item target/release/employee-monitor.exe portable/
 Copy-Item config.example.toml portable/config.toml
+Copy-Item .env.example portable/.env.example
 Copy-Item README.md portable/
 Compress-Archive -Path portable/* -DestinationPath dist/Employee-Monitor-Portable-x64.zip -Force
 ```
@@ -211,8 +219,14 @@ manually only when authorized.
 
 The included .github/workflows/windows-build.yml runs Linux and Windows tests,
 builds the Windows release, smoke-tests demo/status/export, and uploads the
-portable ZIP, standalone EXE and installer as Actions artifacts. Push this
-repository and use the workflow's Artifacts section after a successful run.
+portable ZIP, standalone EXE and installer as separately named Actions artifacts.
+Push this repository (or manually select Run workflow on the Actions tab).
+Open the run for Build Employee Monitor Windows EXE, then download
+Employee-Monitor-EXE-x64 for the standalone binary,
+Employee-Monitor-Portable-x64 for the portable package, or
+Employee-Monitor-Setup-x64 for the installer. The EXE is uploaded before the installer
+step so a packaging failure does not prevent downloading a successfully built EXE.
+The CI intentionally uses no actual webhook URL or real activity.
 The executable and installer are unsigned demo builds; Windows may warn.
 No installer or executable has been fabricated or bundled in this source ZIP.
 

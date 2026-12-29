@@ -7,3 +7,10 @@
 *.log
 *.lockfile
 /export*.json
+
+# Never commit the actual endpoint or local environment secrets.
+.env
+.env.*
+!.env.example
+/portable/
+/test-smoke/

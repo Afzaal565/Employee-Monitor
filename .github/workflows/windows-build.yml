@@ -1,8 +1,10 @@
-name: Build and test Employee Monitor
+name: Build Employee Monitor Windows EXE
 on:
   push:
   pull_request:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   portable-and-installer:
     runs-on: windows-latest
@@ -14,7 +16,7 @@ jobs:
       - name: Tests
         run: cargo test --all-targets
       - name: Build
-        run: cargo build --release
+        run: cargo build --release --bin employee-monitor
       - name: Smoke test portable CLI and local database
         shell: pwsh
         run: |
@@ -27,14 +29,27 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Export failed" }
           $data = Get-Content ".\test-smoke\export.json" | ConvertFrom-Json
           if ($data.activity_summaries.Count -ne 1 -or $data.sync_queue.Count -ne 1) { throw "Unexpected export contents" }
+      - name: Upload standalone Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Employee-Monitor-EXE-x64
+          path: target/release/employee-monitor.exe
+          if-no-files-found: error
       - name: Package portable ZIP
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist, portable | Out-Null
           Copy-Item target/release/employee-monitor.exe portable/
           Copy-Item config.example.toml portable/config.toml
+          Copy-Item .env.example portable/.env.example
           Copy-Item README.md portable/
           Compress-Archive -Path portable/* -DestinationPath dist/Employee-Monitor-Portable-x64.zip -Force
+      - name: Upload portable Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Employee-Monitor-Portable-x64
+          path: dist/Employee-Monitor-Portable-x64.zip
+          if-no-files-found: error
       - name: Build installer
         shell: pwsh
         run: |
@@ -45,14 +60,11 @@ jobs:
           }
           & $iscc installer/employee-monitor.iss
           if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
-      - name: Upload Windows artifacts
+      - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: Employee-Monitor-Windows-x64
-          path: |
-            dist/Employee-Monitor-Portable-x64.zip
-            dist/Employee-Monitor-Setup-x64.exe
-            target/release/employee-monitor.exe
+          name: Employee-Monitor-Setup-x64
+          path: dist/Employee-Monitor-Setup-x64.exe
           if-no-files-found: error
   linux-tests:
     runs-on: ubuntu-latest
