@@ -1,0 +1,17 @@
+# Relative paths resolve against this configuration file.
+# Blank = offline/local only. Use a unique HTTPS webhook URL for the demo.
+webhook_url = ""
+sync_interval_seconds = 60
+collection_interval_seconds = 15
+idle_threshold_seconds = 60
+database_path = "data/monitor.sqlite3"
+log_path = "data/monitor.log"
+application_tracking_enabled = true
+monitoring_enabled = true
+
+# Real activity is local by default. Public webhook tests ONLY use synthetic data.
+sync_real_activity = false
+# Explicitly approve work applications by executable basename (not path/title).
+# Empty means no application/input-specific collection; only session-wide idle time.
+# Example: ["notepad.exe"] for a controlled non-sensitive demonstration.
+allowed_work_applications = []

@@ -1,0 +1,62 @@
+name: Build and test Employee Monitor
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  portable-and-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check
+        run: cargo check --all-targets
+      - name: Tests
+        run: cargo test --all-targets
+      - name: Build
+        run: cargo build --release
+      - name: Smoke test portable CLI and local database
+        shell: pwsh
+        run: |
+          $exe = ".\target\release\employee-monitor.exe"
+          & $exe --config ".\test-smoke\config.toml" demo
+          if ($LASTEXITCODE -ne 0) { throw "Demo failed" }
+          & $exe --config ".\test-smoke\config.toml" status
+          if ($LASTEXITCODE -ne 0) { throw "Status failed" }
+          & $exe --config ".\test-smoke\config.toml" export ".\test-smoke\export.json"
+          if ($LASTEXITCODE -ne 0) { throw "Export failed" }
+          $data = Get-Content ".\test-smoke\export.json" | ConvertFrom-Json
+          if ($data.activity_summaries.Count -ne 1 -or $data.sync_queue.Count -ne 1) { throw "Unexpected export contents" }
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist, portable | Out-Null
+          Copy-Item target/release/employee-monitor.exe portable/
+          Copy-Item config.example.toml portable/config.toml
+          Copy-Item README.md portable/
+          Compress-Archive -Path portable/* -DestinationPath dist/Employee-Monitor-Portable-x64.zip -Force
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup install failed" }
+          }
+          & $iscc installer/employee-monitor.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Employee-Monitor-Windows-x64
+          path: |
+            dist/Employee-Monitor-Portable-x64.zip
+            dist/Employee-Monitor-Setup-x64.exe
+            target/release/employee-monitor.exe
+          if-no-files-found: error
+  linux-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --all-targets

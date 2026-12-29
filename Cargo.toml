@@ -1,0 +1,33 @@
+[package]
+name = "employee-monitor"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+description = "Visible, opt-in work-session activity demo"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+ctrlc = "3"
+fs2 = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation", "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_System_SystemInformation",
+  "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse"
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
